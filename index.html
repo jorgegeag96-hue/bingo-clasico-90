@@ -88,7 +88,7 @@
     }
     .audio-box label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
     input[type="range"] { width: 100%; }
-    .status-note { font-size: 11.5px; color: var(--muted); }
+    .status-note { font-size: 11.5px; color: var(--muted); word-break: break-word; }
     .board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
     .cell {
       aspect-ratio: 1; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
@@ -134,7 +134,7 @@
     <header>
       <div class="brand">
         <h1>Bingo Clásico 90 Bolas</h1>
-        <p>Voz española en MP3 (1 al 90) · Efectos de bombo · Cartones imprimibles</p>
+        <p>Voz española (StreamElements Conchita + respaldo MP3) · Cartones imprimibles</p>
       </div>
       <div class="tabs">
         <button class="tab active" data-tab="game">Bombo en vivo</button>
@@ -165,13 +165,13 @@
         </div>
 
         <div class="audio-box">
-          <label><input type="checkbox" id="voiceToggle" checked /> Voz en español (MP3 grabado 1–90)</label>
+          <label><input type="checkbox" id="voiceToggle" checked /> Voz en español al cantar cada bola</label>
           <label><input type="checkbox" id="sfxToggle" checked /> Efectos de sonido (bombo y campana)</label>
           <div class="row">
             <button class="btn btn-sec" id="testVoiceBtn" style="padding:7px 10px;font-size:12.5px;">Probar voz (59)</button>
             <button class="btn btn-sec" id="repeatBtn" style="padding:7px 10px;font-size:12.5px;">Repetir número</button>
           </div>
-          <div class="status-note" id="audioStatus">Audio listo: cada número (1–90) se reproduce desde el propio servidor en MP3.</div>
+          <div class="status-note" id="audioStatus">Audio listo: usa voz española real desde /audio/1..90.mp3 (con triple respaldo en el servidor).</div>
         </div>
 
         <div class="celebrate">
@@ -211,22 +211,34 @@
     }
 
     const audioStatus = document.getElementById('audioStatus');
-
     const voicePlayer = new Audio();
     voicePlayer.preload = 'auto';
 
-    function playMP3(key, labelText) {
+    function playMP3(key, labelText, diag = false) {
       if (!document.getElementById('voiceToggle').checked) return;
+      const url = `/audio/${key}.mp3`;
       try {
         voicePlayer.pause();
-        voicePlayer.src = `/audio/${key}.mp3`;
+        voicePlayer.src = url;
         voicePlayer.currentTime = 0;
         voicePlayer.volume = 1.0;
-        audioStatus.textContent = `Cantando: ${labelText}`;
+        audioStatus.textContent = `Cantando: ${labelText}...`;
         const p = voicePlayer.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch((err) => {
-            audioStatus.textContent = `Error al reproducir /audio/${key}.mp3 (${err && err.name ? err.name : 'audio'}).`;
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            audioStatus.textContent = `Cantando: ${labelText}`;
+          }).catch(async (err) => {
+            if (diag) {
+              try {
+                const r = await fetch(url);
+                const txt = await r.text();
+                audioStatus.textContent = `Error HTTP ${r.status} en ${url}: ${txt.slice(0, 140)}`;
+              } catch (fe) {
+                audioStatus.textContent = `Error de red al pedir ${url}`;
+              }
+            } else {
+              audioStatus.textContent = `No se pudo reproducir ${labelText} (${err && err.name ? err.name : 'error'}). Pulsa "Probar voz (59)".`;
+            }
           });
         }
       } catch (e) {
@@ -326,7 +338,7 @@
       if (cell) cell.classList.add('drawn', 'last');
 
       playChime('ball');
-      playMP3(String(num), `${num} (${numberToSpanish(num)})`);
+      playMP3(String(num), `${num} (${numberToSpanish(num)})`, false);
       renderCards();
     }
 
@@ -446,15 +458,15 @@
     document.getElementById('testVoiceBtn').onclick = () => {
       getAudioCtx();
       playChime('ball');
-      playMP3('59', '59 (cincuenta y nueve)');
+      playMP3('59', '59 (cincuenta y nueve)', true);
     };
     document.getElementById('repeatBtn').onclick = () => {
       if (!drawn.length) return;
       const last = drawn[0];
-      playMP3(String(last), `${last} (${numberToSpanish(last)})`);
+      playMP3(String(last), `${last} (${numberToSpanish(last)})`, true);
     };
-    document.getElementById('lineBtn').onclick = () => { getAudioCtx(); playChime('line'); launchConfetti(); playMP3('linea', '¡Línea!'); };
-    document.getElementById('bingoBtn').onclick = () => { getAudioCtx(); stopAuto(); playChime('bingo'); launchConfetti(); playMP3('bingo', '¡Bingo!'); };
+    document.getElementById('lineBtn').onclick = () => { getAudioCtx(); playChime('line'); launchConfetti(); playMP3('linea', '¡Línea!', false); };
+    document.getElementById('bingoBtn').onclick = () => { getAudioCtx(); stopAuto(); playChime('bingo'); launchConfetti(); playMP3('bingo', '¡Bingo!', false); };
     document.getElementById('genCardsBtn').onclick = generateBatch;
 
     document.querySelectorAll('.tab').forEach(btn => btn.onclick = () => {

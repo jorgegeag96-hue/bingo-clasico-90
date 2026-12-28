@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bingo Clásico 90 Bolas</title>
+  <style>
+    :root {
+      --felt: #0d3b2e;
+      --felt-dark: #07241c;
+      --gold: #d9b25f;
+      --gold-light: #f3d792;
+      --cream: #f8f5ec;
+      --panel: rgba(5, 24, 19, 0.85);
+      --border: rgba(217, 178, 95, 0.28);
+      --danger: #d64545;
+      --text: #f7f6f1;
+      --muted: #b7c8c1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #145945 0%, var(--felt) 48%, var(--felt-dark) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .app { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; padding: 14px 18px; border-radius: 16px;
+      background: var(--panel); border: 1px solid var(--border); margin-bottom: 16px;
+    }
+    .brand h1 { font-size: 22px; color: var(--gold-light); letter-spacing: 0.03em; }
+    .brand p { font-size: 12.5px; color: var(--muted); }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      background: transparent; color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    .tab.active { background: var(--gold); color: #161207; border-color: var(--gold); }
+    .grid-main { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
+    }
+    .drum {
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      padding: 18px 12px; border-radius: 14px;
+      background: radial-gradient(circle at 50% 35%, #174f3f 0%, #072019 100%);
+      border: 1px solid rgba(217,178,95,0.22);
+    }
+    .ball-current {
+      width: 152px; height: 152px; border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f1ead9 60%, #c8bc9d 100%);
+      color: #161616; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      box-shadow: 0 18px 34px rgba(0,0,0,0.45), inset 0 -10px 18px rgba(0,0,0,0.16);
+      border: 5px solid var(--gold); transition: transform 0.25s ease;
+    }
+    .ball-current.pop { animation: pop 0.42s ease; }
+    @keyframes pop {
+      0% { transform: scale(0.75) rotate(-14deg); }
+      55% { transform: scale(1.08) rotate(6deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    .ball-num { font-size: 62px; font-weight: 800; line-height: 1; }
+    .ball-word { font-size: 13px; font-weight: 700; color: #3c4541; text-transform: uppercase; text-align: center; padding: 0 10px; }
+    .history { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; min-height: 44px; }
+    .mini-ball {
+      width: 40px; height: 40px; border-radius: 50%; background: var(--cream); color: #161616;
+      border: 2px solid var(--gold); font-weight: 800; font-size: 15px;
+      display: grid; place-items: center; box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+    }
+    .controls { display: grid; gap: 8px; margin-top: 12px; }
+    .btn {
+      border: none; border-radius: 10px; padding: 11px 14px; font-weight: 700; font-size: 14px;
+      cursor: pointer; transition: transform 0.1s, opacity 0.15s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(180deg, var(--gold-light), var(--gold)); color: #1a1406; }
+    .btn-sec { background: rgba(255,255,255,0.1); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(214,69,69,0.22); color: #ffd4d4; border: 1px solid rgba(214,69,69,0.45); }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    .audio-box {
+      margin-top: 12px; padding: 12px; border-radius: 12px;
+      background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.1);
+      display: grid; gap: 8px; font-size: 13px;
+    }
+    .audio-box label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    select, input[type="range"] {
+      width: 100%; background: #0a2920; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 8px; font-size: 12.5px;
+    }
+    .status-note { font-size: 11.5px; color: var(--muted); }
+    .board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+    .cell {
+      aspect-ratio: 1; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.48);
+      display: grid; place-items: center; font-weight: 700; font-size: 15px; transition: all 0.2s;
+    }
+    .cell.drawn {
+      background: linear-gradient(180deg, #fff5d6, #d9b25f); color: #191306;
+      border-color: #fff3c9; box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    }
+    .cell.last { background: linear-gradient(180deg, #ff7b7b, #d64545); color: #fff; border-color: #ffd5d5; transform: scale(1.06); }
+    .celebrate { display: flex; gap: 8px; margin-top: 12px; }
+    .stats { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+    .hidden { display: none !important; }
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-top: 12px; }
+    .ticket {
+      background: var(--cream); color: #151515; border: 3px solid var(--gold); border-radius: 12px;
+      padding: 10px; cursor: pointer; transition: transform 0.15s;
+    }
+    .ticket:hover { transform: translateY(-2px); }
+    .ticket-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #3d3421; margin-bottom: 6px; }
+    .ticket-table { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+    .tcell {
+      aspect-ratio: 1; border: 1px solid #c9ba92; border-radius: 4px; display: grid; place-items: center;
+      font-weight: 800; font-size: 14px; background: #fff;
+    }
+    .tcell.empty { background: #e6dec8; }
+    .tcell.hit { background: #0d3b2e; color: #fff; border-color: #0d3b2e; }
+    .badge-ok { padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #0d3b2e; color: #f3d792; }
+    canvas#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 99; }
+    @media (max-width: 900px) { .grid-main { grid-template-columns: 1fr; } }
+    @media print {
+      body { background: #fff; padding: 0; }
+      header, #gameTab, .no-print { display: none !important; }
+      #cardsTab { display: block !important; }
+      .ticket { break-inside: avoid; border: 2px solid #000; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>Bingo Clásico 90 Bolas</h1>
+        <p>Voz española en directo · Efectos de bombo · Cartones imprimibles</p>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-tab="game">Bombo en vivo</button>
+        <button class="tab" data-tab="cards">Cartones imprimibles</button>
+      </div>
+    </header>
+
+    <section id="gameTab" class="grid-main">
+      <div class="card">
+        <div class="drum">
+          <div class="ball-current" id="ballCurrent">
+            <span class="ball-num" id="ballNum">—</span>
+            <span class="ball-word" id="ballWord">Pulsa sacar bola</span>
+          </div>
+          <div class="history" id="history"></div>
+        </div>
+
+        <div class="controls">
+          <button class="btn btn-primary" id="drawBtn">Sacar bola (Espacio)</button>
+          <div class="row">
+            <button class="btn btn-sec" id="autoBtn">Automático: OFF</button>
+            <button class="btn btn-danger" id="resetBtn">Nueva partida</button>
+          </div>
+          <div class="row" style="font-size:12px;color:var(--muted);">
+            <span>Intervalo auto: <strong id="speedLabel">5 s</strong></span>
+            <input type="range" id="speedRange" min="3" max="10" value="5" />
+          </div>
+        </div>
+
+        <div class="audio-box">
+          <label><input type="checkbox" id="voiceToggle" checked /> Voz en español al cantar cada bola</label>
+          <label><input type="checkbox" id="sfxToggle" checked /> Efectos de sonido (bombo y campana)</label>
+          <select id="voiceSelect"><option value="">Buscando voces en español...</option></select>
+          <button class="btn btn-sec" id="testVoiceBtn" style="padding:7px 10px;font-size:12.5px;">Probar voz y sonido ahora</button>
+          <div class="status-note" id="audioStatus">Consejo: pulsa "Probar voz y sonido ahora" para desbloquear el audio del navegador.</div>
+        </div>
+
+        <div class="celebrate">
+          <button class="btn btn-sec" id="lineBtn" style="flex:1;">¡Cantar Línea!</button>
+          <button class="btn btn-primary" id="bingoBtn" style="flex:1;">¡BINGO!</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stats">
+          <span>Bolas cantadas: <strong id="drawnCount">0</strong> / 90</span>
+          <span>Quedan en el bombo: <strong id="leftCount">90</strong></span>
+        </div>
+        <div class="board" id="board"></div>
+      </div>
+    </section>
+
+    <section id="cardsTab" class="card hidden">
+      <div class="row no-print" style="margin-bottom:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" id="genCardsBtn" style="flex:0 0 auto;">Generar 6 cartones nuevos</button>
+        <button class="btn btn-sec" onclick="window.print()" style="flex:0 0 auto;">Imprimir cartones</button>
+        <span class="status-note" style="flex:1;">Pulsa cualquier cartón para comprobar automáticamente si tiene Línea o Bingo con las bolas ya salidas.</span>
+      </div>
+      <div class="cards-grid" id="cardsGrid"></div>
+    </section>
+  </div>
+
+  <script>
+    // Números en español natural para cantar en bingo
+    const UNITS = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
+      'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve',
+      'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
+    const TENS = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+    function numberToSpanish(n) {
+      if (n < 30) return UNITS[n];
+      const t = Math.floor(n / 10), u = n % 10;
+      return u === 0 ? TENS[t] : `${TENS[t]} y ${UNITS[u]}`;
+    }
+
+    // AudioContext desbloqueado por gesto del usuario
+    let audioCtx = null;
+    function getAudioCtx() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playChime(type = 'ball') {
+      if (!document.getElementById('sfxToggle').checked) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const playTone = (freq, start, dur, gainVal = 0.14, wave = 'sine') => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(freq, start);
+        g.gain.setValueAtTime(0.001, start);
+        g.gain.exponentialRampToValueAtTime(gainVal, start + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(start); osc.stop(start + dur + 0.02);
+      };
+      if (type === 'ball') {
+        playTone(520, now, 0.12, 0.09, 'triangle');
+        playTone(698, now + 0.09, 0.22, 0.12, 'sine');
+      } else if (type === 'line') {
+        [523, 659, 784, 1046].forEach((f, i) => playTone(f, now + i * 0.09, 0.28, 0.15, 'triangle'));
+      } else if (type === 'bingo') {
+        [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => playTone(f, now + i * 0.1, 0.36, 0.16, 'triangle'));
+      }
+    }
+
+    // Voz realista en español (SpeechSynthesis con recarga segura)
+    let voices = [];
+    const voiceSelect = document.getElementById('voiceSelect');
+    const audioStatus = document.getElementById('audioStatus');
+
+    function scoreSpanishVoice(v) {
+      let s = 0;
+      const lang = (v.lang || '').toLowerCase();
+      const name = (v.name || '').toLowerCase();
+      if (lang === 'es-es') s += 100;
+      else if (lang.startsWith('es-')) s += 70;
+      else if (lang.startsWith('es')) s += 50;
+      if (name.includes('natural') || name.includes('neural')) s += 40;
+      if (name.includes('google') || name.includes('microsoft')) s += 30;
+      if (name.includes('helena') || name.includes('álvaro') || name.includes('alvaro') || name.includes('elvira') || name.includes('pablo') || name.includes('mónica') || name.includes('monica') || name.includes('jorge')) s += 20;
+      return s;
+    }
+
+    function loadVoices() {
+      if (!('speechSynthesis' in window)) {
+        voiceSelect.innerHTML = '<option value="">Tu navegador no soporta voz integrada</option>';
+        audioStatus.textContent = 'Este navegador no incluye síntesis de voz; los efectos de sonido sí funcionarán.';
+        return;
+      }
+      const all = window.speechSynthesis.getVoices();
+      voices = all.filter(v => (v.lang || '').toLowerCase().startsWith('es'))
+        .sort((a, b) => scoreSpanishVoice(b) - scoreSpanishVoice(a));
+      const pool = voices.length ? voices : all;
+      const prev = voiceSelect.value;
+      voiceSelect.innerHTML = pool.length
+        ? pool.map(v => `<option value="${v.name}">${v.name} (${v.lang})</option>`).join('')
+        : '<option value="">Voz por defecto del sistema</option>';
+      if (prev && pool.some(v => v.name === prev)) voiceSelect.value = prev;
+      audioStatus.textContent = voices.length
+        ? `Voz lista: ${voiceSelect.value} (${voices.length} voces en español detectadas).`
+        : 'Usando la voz por defecto del sistema.';
+    }
+    if ('speechSynthesis' in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+      setTimeout(loadVoices, 500);
+    }
+
+    function speakText(text) {
+      if (!document.getElementById('voiceToggle').checked) return;
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.resume();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'es-ES';
+        u.rate = 0.94;
+        u.pitch = 1.0;
+        u.volume = 1.0;
+        const selected = window.speechSynthesis.getVoices().find(v => v.name === voiceSelect.value) || voices[0];
+        if (selected) { u.voice = selected; u.lang = selected.lang || 'es-ES'; }
+        window.speechSynthesis.speak(u);
+      } catch (e) {
+        audioStatus.textContent = 'No se pudo reproducir la voz. Comprueba el volumen del navegador.';
+      }
+    }
+
+    function callBallVoice(n) {
+      const w = numberToSpanish(n);
+      const phrase = n < 10 ? `El ${w}` : `${w}. ${n}`;
+      speakText(phrase);
+    }
+
+    // Estado del juego
+    let pool = [];
+    let drawn = [];
+    let autoTimer = null;
+    let cards = [];
+
+    const boardEl = document.getElementById('board');
+    function buildBoard() {
+      boardEl.innerHTML = '';
+      for (let i = 1; i <= 90; i++) {
+        const d = document.createElement('div');
+        d.className = 'cell';
+        d.id = `cell-${i}`;
+        d.textContent = i;
+        boardEl.appendChild(d);
+      }
+    }
+
+    function resetGame() {
+      stopAuto();
+      pool = Array.from({ length: 90 }, (_, i) => i + 1);
+      drawn = [];
+      document.getElementById('ballNum').textContent = '—';
+      document.getElementById('ballWord').textContent = 'Pulsa sacar bola';
+      document.getElementById('history').innerHTML = '';
+      document.getElementById('drawnCount').textContent = '0';
+      document.getElementById('leftCount').textContent = '90';
+      document.querySelectorAll('.cell').forEach(c => c.className = 'cell');
+      renderCards();
+    }
+
+    function drawBall() {
+      getAudioCtx();
+      if (!pool.length) {
+        stopAuto();
+        speakText('¡Se han terminado las noventa bolas!');
+        return;
+      }
+      const idx = Math.floor(Math.random() * pool.length);
+      const num = pool.splice(idx, 1)[0];
+      drawn.unshift(num);
+
+      const ballEl = document.getElementById('ballCurrent');
+      ballEl.classList.remove('pop');
+      void ballEl.offsetWidth;
+      ballEl.classList.add('pop');
+      document.getElementById('ballNum').textContent = num;
+      document.getElementById('ballWord').textContent = numberToSpanish(num);
+
+      document.getElementById('history').innerHTML = drawn.slice(1, 7).map(x => `<span class="mini-ball">${x}</span>`).join('');
+      document.getElementById('drawnCount').textContent = drawn.length;
+      document.getElementById('leftCount').textContent = pool.length;
+
+      document.querySelectorAll('.cell.last').forEach(c => c.classList.remove('last'));
+      const cell = document.getElementById(`cell-${num}`);
+      if (cell) cell.classList.add('drawn', 'last');
+
+      playChime('ball');
+      setTimeout(() => callBallVoice(num), 170);
+      renderCards();
+    }
+
+    function stopAuto() {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+      document.getElementById('autoBtn').textContent = 'Automático: OFF';
+    }
+    function toggleAuto() {
+      getAudioCtx();
+      if (autoTimer) { stopAuto(); return; }
+      const sec = Number(document.getElementById('speedRange').value);
+      drawBall();
+      autoTimer = setInterval(drawBall, sec * 1000);
+      document.getElementById('autoBtn').textContent = `Automático: ON (${sec}s)`;
+    }
+
+    // Confeti sencillo
+    const cvs = document.getElementById('confetti');
+    const cctx = cvs.getContext('2d');
+    function launchConfetti() {
+      cvs.width = window.innerWidth; cvs.height = window.innerHeight;
+      const parts = Array.from({ length: 110 }, () => ({
+        x: Math.random() * cvs.width, y: -10 - Math.random() * 140,
+        r: 4 + Math.random() * 6, vx: (Math.random() - 0.5) * 4, vy: 2.5 + Math.random() * 4.5,
+        c: ['#f3d792', '#d64545', '#ffffff', '#2ecc71', '#f39c12'][Math.floor(Math.random() * 5)]
+      }));
+      let frames = 0;
+      const tick = () => {
+        cctx.clearRect(0, 0, cvs.width, cvs.height);
+        parts.forEach(p => { p.x += p.vx; p.y += p.vy; cctx.fillStyle = p.c; cctx.fillRect(p.x, p.y, p.r, p.r * 0.65); });
+        if (++frames < 150) requestAnimationFrame(tick);
+        else cctx.clearRect(0, 0, cvs.width, cvs.height);
+      };
+      tick();
+    }
+
+    // Generador válido de cartones 3x9 (15 números, 5 por fila, ordenados por columna)
+    function colRange(col) {
+      if (col === 0) return [1, 9];
+      if (col === 8) return [80, 90];
+      return [col * 10, col * 10 + 9];
+    }
+    function generateCard(id) {
+      while (true) {
+        const grid = Array.from({ length: 3 }, () => Array(9).fill(null));
+        const rowCounts = [0, 0, 0];
+        const colCounts = Array(9).fill(0);
+        // 1 número garantizado por columna primero
+        for (let c = 0; c < 9; c++) {
+          const r = Math.floor(Math.random() * 3);
+          grid[r][c] = 1; rowCounts[r]++; colCounts[c]++;
+        }
+        // completar hasta 15
+        let placed = 9;
+        let guard = 0;
+        while (placed < 15 && guard < 200) {
+          guard++;
+          const r = Math.floor(Math.random() * 3);
+          const c = Math.floor(Math.random() * 9);
+          if (grid[r][c] || rowCounts[r] >= 5 || colCounts[c] >= 3) continue;
+          grid[r][c] = 1; rowCounts[r]++; colCounts[c]++; placed++;
+        }
+        if (rowCounts.every(x => x === 5)) {
+          for (let c = 0; c < 9; c++) {
+            const [min, max] = colRange(c);
+            const nums = [];
+            while (nums.length < colCounts[c]) {
+              const v = min + Math.floor(Math.random() * (max - min + 1));
+              if (!nums.includes(v)) nums.push(v);
+            }
+            nums.sort((a, b) => a - b);
+            let k = 0;
+            for (let r = 0; r < 3; r++) if (grid[r][c]) grid[r][c] = nums[k++];
+          }
+          return { id, grid };
+        }
+      }
+    }
+    function checkCard(card) {
+      const drawnSet = new Set(drawn);
+      let line = false, totalHits = 0;
+      for (let r = 0; r < 3; r++) {
+        let rowHits = 0;
+        for (let c = 0; c < 9; c++) {
+          const v = card.grid[r][c];
+          if (v && drawnSet.has(v)) { rowHits++; totalHits++; }
+        }
+        if (rowHits === 5) line = true;
+      }
+      if (totalHits === 15) return 'BINGO';
+      if (line) return 'LÍNEA';
+      return `${totalHits}/15`;
+    }
+    function generateBatch() {
+      cards = Array.from({ length: 6 }, (_, i) => generateCard(`BC-${String(i + 1).padStart(2, '0')}-${Math.floor(100 + Math.random() * 899)}`));
+      renderCards();
+    }
+    function renderCards() {
+      const drawnSet = new Set(drawn);
+      document.getElementById('cardsGrid').innerHTML = cards.map(card => {
+        const status = checkCard(card);
+        const cells = card.grid.flat().map(v => v === null
+          ? `<div class="tcell empty"></div>`
+          : `<div class="tcell ${drawnSet.has(v) ? 'hit' : ''}">${v}</div>`).join('');
+        return `<div class="ticket" onclick="alert('Cartón ${card.id}: ${status}')">
+          <div class="ticket-head"><span>Cartón ${card.id}</span><span class="badge-ok">${status}</span></div>
+          <div class="ticket-table">${cells}</div>
+        </div>`;
+      }).join('');
+    }
+
+    // Eventos
+    document.getElementById('drawBtn').onclick = drawBall;
+    document.getElementById('autoBtn').onclick = toggleAuto;
+    document.getElementById('resetBtn').onclick = resetGame;
+    document.getElementById('speedRange').oninput = (e) => {
+      document.getElementById('speedLabel').textContent = `${e.target.value} s`;
+      if (autoTimer) { stopAuto(); toggleAuto(); }
+    };
+    document.getElementById('testVoiceBtn').onclick = () => {
+      getAudioCtx();
+      playChime('ball');
+      setTimeout(() => speakText('Prueba de audio. El cuarenta y dos. ¡Suerte en la partida!'), 160);
+    };
+    document.getElementById('lineBtn').onclick = () => { getAudioCtx(); playChime('line'); launchConfetti(); speakText('¡Línea! Enhorabuena.'); };
+    document.getElementById('bingoBtn').onclick = () => { getAudioCtx(); stopAuto(); playChime('bingo'); launchConfetti(); speakText('¡Bingo! ¡Tenemos ganador!'); };
+    document.getElementById('genCardsBtn').onclick = generateBatch;
+
+    document.querySelectorAll('.tab').forEach(btn => btn.onclick = () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isGame = btn.dataset.tab === 'game';
+      document.getElementById('gameTab').classList.toggle('hidden', !isGame);
+      document.getElementById('cardsTab').classList.toggle('hidden', isGame);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !document.getElementById('gameTab').classList.contains('hidden')) {
+        e.preventDefault(); drawBall();
+      }
+    });
+
+    buildBoard();
+    generateBatch();
+    resetGame();
+  </script>
+</body>
+</html>

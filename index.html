@@ -171,8 +171,11 @@
           <label><input type="checkbox" id="voiceToggle" checked /> Voz en español al cantar cada bola</label>
           <label><input type="checkbox" id="sfxToggle" checked /> Efectos de sonido (bombo y campana)</label>
           <select id="voiceSelect"><option value="">Buscando voces en español...</option></select>
-          <button class="btn btn-sec" id="testVoiceBtn" style="padding:7px 10px;font-size:12.5px;">Probar voz y sonido ahora</button>
-          <div class="status-note" id="audioStatus">Consejo: pulsa "Probar voz y sonido ahora" para desbloquear el audio del navegador.</div>
+          <div class="row">
+            <button class="btn btn-sec" id="testVoiceBtn" style="padding:7px 10px;font-size:12.5px;">Probar voz</button>
+            <button class="btn btn-sec" id="repeatBtn" style="padding:7px 10px;font-size:12.5px;">Repetir número</button>
+          </div>
+          <div class="status-note" id="audioStatus">Pulsa "Probar voz" para verificar que el audio está activo en tu navegador.</div>
         </div>
 
         <div class="celebrate">
@@ -201,7 +204,6 @@
   </div>
 
   <script>
-    // Números en español natural para cantar en bingo
     const UNITS = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
       'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve',
       'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
@@ -239,17 +241,19 @@
         osc.start(start); osc.stop(start + dur + 0.02);
       };
       if (type === 'ball') {
-        playTone(520, now, 0.12, 0.09, 'triangle');
-        playTone(698, now + 0.09, 0.22, 0.12, 'sine');
+        playTone(520, now, 0.11, 0.08, 'triangle');
+        playTone(698, now + 0.08, 0.18, 0.10, 'sine');
       } else if (type === 'line') {
-        [523, 659, 784, 1046].forEach((f, i) => playTone(f, now + i * 0.09, 0.28, 0.15, 'triangle'));
+        [523, 659, 784, 1046].forEach((f, i) => playTone(f, now + i * 0.09, 0.28, 0.14, 'triangle'));
       } else if (type === 'bingo') {
-        [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => playTone(f, now + i * 0.1, 0.36, 0.16, 'triangle'));
+        [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => playTone(f, now + i * 0.1, 0.36, 0.15, 'triangle'));
       }
     }
 
-    // Voz realista en español (SpeechSynthesis con recarga segura)
+    // Voz realista en español con doble motor: SpeechSynthesis + fallback MP3 si falla
     let voices = [];
+    let currentAudio = null;
+    let activeUtterance = null;
     const voiceSelect = document.getElementById('voiceSelect');
     const audioStatus = document.getElementById('audioStatus');
 
@@ -260,59 +264,115 @@
       if (lang === 'es-es') s += 100;
       else if (lang.startsWith('es-')) s += 70;
       else if (lang.startsWith('es')) s += 50;
-      if (name.includes('natural') || name.includes('neural')) s += 40;
+      if (name.includes('natural') || name.includes('neural') || name.includes('online')) s += 45;
       if (name.includes('google') || name.includes('microsoft')) s += 30;
-      if (name.includes('helena') || name.includes('álvaro') || name.includes('alvaro') || name.includes('elvira') || name.includes('pablo') || name.includes('mónica') || name.includes('monica') || name.includes('jorge')) s += 20;
+      if (name.includes('elvira') || name.includes('álvaro') || name.includes('alvaro') || name.includes('helena') || name.includes('pablo') || name.includes('mónica') || name.includes('monica') || name.includes('jorge')) s += 20;
       return s;
     }
 
     function loadVoices() {
       if (!('speechSynthesis' in window)) {
-        voiceSelect.innerHTML = '<option value="">Tu navegador no soporta voz integrada</option>';
-        audioStatus.textContent = 'Este navegador no incluye síntesis de voz; los efectos de sonido sí funcionarán.';
+        voiceSelect.innerHTML = '<option value="fallback">Voz online española (fallback)</option>';
+        audioStatus.textContent = 'Usando voz online española de respaldo.';
         return;
       }
       const all = window.speechSynthesis.getVoices();
       voices = all.filter(v => (v.lang || '').toLowerCase().startsWith('es'))
         .sort((a, b) => scoreSpanishVoice(b) - scoreSpanishVoice(a));
-      const pool = voices.length ? voices : all;
       const prev = voiceSelect.value;
-      voiceSelect.innerHTML = pool.length
-        ? pool.map(v => `<option value="${v.name}">${v.name} (${v.lang})</option>`).join('')
-        : '<option value="">Voz por defecto del sistema</option>';
-      if (prev && pool.some(v => v.name === prev)) voiceSelect.value = prev;
+      const opts = voices.map(v => `<option value="${v.name}">${v.name} (${v.lang})</option>`);
+      opts.push('<option value="fallback">Voz online española (respaldo directo)</option>');
+      voiceSelect.innerHTML = opts.join('');
+      if (prev && (prev === 'fallback' || voices.some(v => v.name === prev))) {
+        voiceSelect.value = prev;
+      } else if (voices.length) {
+        voiceSelect.value = voices[0].name;
+      } else {
+        voiceSelect.value = 'fallback';
+      }
       audioStatus.textContent = voices.length
-        ? `Voz lista: ${voiceSelect.value} (${voices.length} voces en español detectadas).`
-        : 'Usando la voz por defecto del sistema.';
+        ? `Voz lista: ${voiceSelect.value}`
+        : 'Sin voces locales en español: activado respaldo de voz online.';
     }
+
     if ('speechSynthesis' in window) {
       loadVoices();
       window.speechSynthesis.onvoiceschanged = loadVoices;
-      setTimeout(loadVoices, 500);
+      setTimeout(loadVoices, 350);
+      setTimeout(loadVoices, 1200);
+    }
+
+    function playOnlineTTS(text) {
+      try {
+        if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+        const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=es-ES&client=tw-ob&q=${encodeURIComponent(text)}`;
+        const audio = new Audio(url);
+        audio.volume = 1.0;
+        currentAudio = audio;
+        audioStatus.textContent = `Cantando: ${text}`;
+        audio.play().catch(() => {
+          audioStatus.textContent = 'El navegador bloqueó el audio automático. Pulsa "Probar voz".';
+        });
+      } catch (err) {
+        audioStatus.textContent = 'Error reproduciendo la voz de respaldo.';
+      }
     }
 
     function speakText(text) {
       if (!document.getElementById('voiceToggle').checked) return;
-      if (!('speechSynthesis' in window)) return;
+
+      if (voiceSelect.value === 'fallback' || !('speechSynthesis' in window)) {
+        playOnlineTTS(text);
+        return;
+      }
+
       try {
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.resume();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'es-ES';
-        u.rate = 0.94;
-        u.pitch = 1.0;
-        u.volume = 1.0;
-        const selected = window.speechSynthesis.getVoices().find(v => v.name === voiceSelect.value) || voices[0];
-        if (selected) { u.voice = selected; u.lang = selected.lang || 'es-ES'; }
-        window.speechSynthesis.speak(u);
+        const synth = window.speechSynthesis;
+        const doSpeak = () => {
+          synth.resume();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'es-ES';
+          u.rate = 0.95;
+          u.pitch = 1.0;
+          u.volume = 1.0;
+          const allVoices = synth.getVoices();
+          const selected = allVoices.find(v => v.name === voiceSelect.value) || voices[0];
+          if (selected) {
+            u.voice = selected;
+            u.lang = selected.lang || 'es-ES';
+          }
+          let started = false;
+          u.onstart = () => {
+            started = true;
+            audioStatus.textContent = `Cantando: ${text}`;
+          };
+          u.onerror = () => {
+            playOnlineTTS(text);
+          };
+          activeUtterance = u; // evita que el recolector de basura corte la locución
+          synth.speak(u);
+          // Si Chrome ignora silenciosamente speechSynthesis, salta al respaldo MP3
+          setTimeout(() => {
+            if (!started && !synth.speaking) {
+              playOnlineTTS(text);
+            }
+          }, 900);
+        };
+
+        // En Chrome hacer cancel() + speak() en el mismo tick suele descartar la frase
+        if (synth.speaking || synth.pending) {
+          synth.cancel();
+          setTimeout(doSpeak, 70);
+        } else {
+          doSpeak();
+        }
       } catch (e) {
-        audioStatus.textContent = 'No se pudo reproducir la voz. Comprueba el volumen del navegador.';
+        playOnlineTTS(text);
       }
     }
 
     function callBallVoice(n) {
-      const w = numberToSpanish(n);
-      const phrase = n < 10 ? `El ${w}` : `${w}. ${n}`;
+      const phrase = numberToSpanish(n);
       speakText(phrase);
     }
 
@@ -374,7 +434,7 @@
       if (cell) cell.classList.add('drawn', 'last');
 
       playChime('ball');
-      setTimeout(() => callBallVoice(num), 170);
+      setTimeout(() => callBallVoice(num), 180);
       renderCards();
     }
 
@@ -382,16 +442,20 @@
       if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
       document.getElementById('autoBtn').textContent = 'Automático: OFF';
     }
-    function toggleAuto() {
-      getAudioCtx();
-      if (autoTimer) { stopAuto(); return; }
+    function startAutoIntervalOnly() {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
       const sec = Number(document.getElementById('speedRange').value);
-      drawBall();
       autoTimer = setInterval(drawBall, sec * 1000);
       document.getElementById('autoBtn').textContent = `Automático: ON (${sec}s)`;
     }
+    function toggleAuto() {
+      getAudioCtx();
+      if (autoTimer) { stopAuto(); return; }
+      drawBall();
+      startAutoIntervalOnly();
+    }
 
-    // Confeti sencillo
+    // Confeti
     const cvs = document.getElementById('confetti');
     const cctx = cvs.getContext('2d');
     function launchConfetti() {
@@ -411,7 +475,7 @@
       tick();
     }
 
-    // Generador válido de cartones 3x9 (15 números, 5 por fila, ordenados por columna)
+    // Generador válido de cartones 3x9
     function colRange(col) {
       if (col === 0) return [1, 9];
       if (col === 8) return [80, 90];
@@ -422,18 +486,14 @@
         const grid = Array.from({ length: 3 }, () => Array(9).fill(null));
         const rowCounts = [0, 0, 0];
         const colCounts = Array(9).fill(0);
-        // 1 número garantizado por columna primero
         for (let c = 0; c < 9; c++) {
           const r = Math.floor(Math.random() * 3);
           grid[r][c] = 1; rowCounts[r]++; colCounts[c]++;
         }
-        // completar hasta 15
-        let placed = 9;
-        let guard = 0;
+        let placed = 9, guard = 0;
         while (placed < 15 && guard < 200) {
           guard++;
-          const r = Math.floor(Math.random() * 3);
-          const c = Math.floor(Math.random() * 9);
+          const r = Math.floor(Math.random() * 3), c = Math.floor(Math.random() * 9);
           if (grid[r][c] || rowCounts[r] >= 5 || colCounts[c] >= 3) continue;
           grid[r][c] = 1; rowCounts[r]++; colCounts[c]++; placed++;
         }
@@ -490,14 +550,21 @@
     document.getElementById('drawBtn').onclick = drawBall;
     document.getElementById('autoBtn').onclick = toggleAuto;
     document.getElementById('resetBtn').onclick = resetGame;
+    // FIX: al mover el deslizador en modo automático, SOLO reinicia el temporizador (NO saca bolas de golpe)
     document.getElementById('speedRange').oninput = (e) => {
       document.getElementById('speedLabel').textContent = `${e.target.value} s`;
-      if (autoTimer) { stopAuto(); toggleAuto(); }
+      if (autoTimer) {
+        startAutoIntervalOnly();
+      }
     };
     document.getElementById('testVoiceBtn').onclick = () => {
       getAudioCtx();
       playChime('ball');
-      setTimeout(() => speakText('Prueba de audio. El cuarenta y dos. ¡Suerte en la partida!'), 160);
+      setTimeout(() => speakText('cincuenta y nueve'), 160);
+    };
+    document.getElementById('repeatBtn').onclick = () => {
+      if (!drawn.length) { speakText('Todavía no ha salido ninguna bola'); return; }
+      callBallVoice(drawn[0]);
     };
     document.getElementById('lineBtn').onclick = () => { getAudioCtx(); playChime('line'); launchConfetti(); speakText('¡Línea! Enhorabuena.'); };
     document.getElementById('bingoBtn').onclick = () => { getAudioCtx(); stopAuto(); playChime('bingo'); launchConfetti(); speakText('¡Bingo! ¡Tenemos ganador!'); };
